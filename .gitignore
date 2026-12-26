@@ -1,0 +1,13 @@
+.env*
+.DS_Store
+node_modules/
+.next/
+MEMORY.local.md
+MEMORY.md
+MEMORY.*.md
+.mamis-hockey/
+acceso.txt
+*.pem
+*.key
+*.tsbuildinfo
+next-env.d.ts

@@ -1,0 +1,95 @@
+.owner .gate {
+  max-width: 440px;
+  margin: 8vh auto;
+}
+.owner form {
+  background: white;
+  margin: 0;
+  padding: 0;
+}
+.owner .controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 18px 0;
+}
+.owner .controls input {
+  margin: 0;
+  width: 190px;
+}
+.owner .tabs a {
+  padding: 14px 0;
+  color: #124a41;
+  text-decoration: none;
+}
+.owner .tabs a[aria-current] {
+  font-weight: bold;
+  border-bottom: 3px solid #124a41;
+}
+.owner .metrics {
+  margin: 20px 0;
+}
+.owner .line {
+  grid-template-columns: 1.4fr 1fr 1fr 1fr;
+  text-align: right;
+}
+.owner .line span:first-child {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.owner .line span:nth-child(4):before {
+  content: none;
+}
+.owner .line span:nth-child(2) {
+  display: block;
+}
+.owner article h2 {
+  font-weight: normal;
+}
+.owner .controls select {
+  max-width: 100%;
+}
+.owner .line small {
+  font-size: 12px;
+}
+.owner .line b {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 740px) {
+  .owner .line {
+    grid-template-columns: 1fr 1fr;
+    padding: 14px;
+    font-size: 14px;
+  }
+  .owner .head {
+    display: none;
+  }
+  .owner .line span:nth-child(3) {
+    text-align: left;
+  }
+  .owner .controls input {
+    width: 100%;
+  }
+  .owner .metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+  .owner .metrics h2 {
+    overflow-wrap: anywhere;
+  }
+}
+.owner aside button {
+  width: auto;
+  padding: 11px 15px;
+  border-radius: 9px;
+}
+.owner .controls button {
+  border: 1px solid #dadfd8;
+}
+.owner .controls input[type="hidden"] {
+  display: none;
+}
+.owner form label.row {
+  display: flex;
+  flex-wrap: wrap;
+}
