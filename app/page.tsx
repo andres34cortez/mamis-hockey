@@ -1,9 +1,12 @@
 "use client";
 import { useRef, useState, useEffect, useMemo } from "react";
 import { loadLedger, updateLedger } from "./ledger";
+import { profile, rosterCounts } from "./commission";
 import { Logo, Pitch } from "./Marks";
 import {
   account,
+  transfers,
+  transferReview,
   initial,
   validate,
   type Entry,
@@ -15,7 +18,7 @@ import {
   totals,
   type Team,
 } from "./data";
-function download(list: (Team & { concept: string })[]) {
+function download(list: (Account & { concept: string })[]) {
   const lines = list.map((t) =>
     [
       t.id,
@@ -28,10 +31,11 @@ function download(list: (Team & { concept: string })[]) {
       t.balance,
       t.deadline + "/03/2027",
       t.time,
+      ...Object.values(rosterCounts(t.members)),
     ].join(";"),
   );
   saveCSV(
-    "Orden;Equipo;Delegada;Concepto;Estado;Liquidado;Cobrado;Saldo;Vencimiento;Movimiento",
+    "Orden;Equipo;Delegada;Concepto;Estado;Liquidado;Cobrado;Saldo;Vencimiento;Movimiento;Lista de buena fe;Activas;Pagaron;Licencia",
     lines,
   );
 }
@@ -184,7 +188,7 @@ export default function Page() {
             m,
             status: !m.balance
               ? 0
-              : a.pending
+              : a.pending && (!a.pending.member || a.pending.member === m.id)
                 ? 3
                 : m.balance < a.due / a.players
                   ? 1
@@ -196,7 +200,13 @@ export default function Page() {
         .filter(
           (r) =>
             matches(r.a, r.m.name + " " + r.m.id) &&
-            (status < 0 || status === r.status),
+            (status < 0 || status === r.status) &&
+            (!kind ||
+              (kind === "Lista de buena fe"
+                ? profile(r.m.id).listed
+                : kind === "Fuera de lista"
+                  ? !profile(r.m.id).listed
+                  : kind === profile(r.m.id).state)),
         )
     : [];
   const movements = home || tx;
@@ -367,6 +377,24 @@ export default function Page() {
                   setLimit(50);
                 }}
               />
+              {people && (
+                <select
+                  aria-label="Situación de la socia"
+                  value={kind}
+                  onChange={(e) => setKind(e.target.value)}
+                >
+                  <option value="">Todo el padrón</option>
+                  {[
+                    "Alta vigente",
+                    "Licencia",
+                    "Baja",
+                    "Lista de buena fe",
+                    "Fuera de lista",
+                  ].map((k) => (
+                    <option key={k}>{k}</option>
+                  ))}
+                </select>
+              )}
               {movements ? (
                 <select
                   aria-label="Movimiento"
@@ -427,8 +455,40 @@ export default function Page() {
             </>
           )}
         </div>
+        {teams && (
+          <p className="muted">
+            Pagaron incluye a quienes completaron la cuota seleccionada. Los
+            grupos pueden superponerse.
+          </p>
+        )}
         <div className="list">
-          {movements ? (
+          {teams ? (
+            <>
+              <div className="squad head">
+                <span>Equipo / Delegada</span>
+                <span>Lista de buena fe</span>
+                <span>Activas</span>
+                <span>Pagaron</span>
+                <span>De licencia</span>
+                <span>Saldo</span>
+              </div>
+              {list.map((a) => (
+                <button className="squad" key={a.id} onClick={() => open(a)}>
+                  <span>
+                    <b>{a.name}</b>
+                    <small>
+                      {a.delegate} · {a.players} socias
+                    </small>
+                  </span>
+                  <Counts a={a} />
+                  <span>
+                    <b>{money(a.balance)}</b>
+                    <small>{states[a.status]}</small>
+                  </span>
+                </button>
+              ))}
+            </>
+          ) : movements ? (
             <>
               <div className="line head">
                 <span>Equipo / Referencia</span>
@@ -473,16 +533,8 @@ export default function Page() {
           ) : (
             <>
               <div className="line head">
-                <span>
-                  {people
-                    ? "Socia / Número"
-                    : teams
-                      ? "Equipo / Delegada"
-                      : "Equipo / Orden"}
-                </span>
-                <span>
-                  {people ? "Equipo" : teams ? "Plantel" : "Último movimiento"}
-                </span>
+                <span>{people ? "Socia / Equipo" : "Equipo / Orden"}</span>
+                <span>{people ? "Situación" : "Último movimiento"}</span>
                 <span>Cobrado</span>
                 <span>Saldo</span>
                 <span>Estado</span>
@@ -499,8 +551,13 @@ export default function Page() {
                         <small>
                           #{m.id} · {a.name}
                         </small>
+                        <small className="mobileState">
+                          {memberText(m.id)}
+                        </small>
                       </span>
-                      <span>{a.name}</span>
+                      <span>
+                        <Membership id={m.id} />
+                      </span>
                       <span>{money(a.due / a.players - m.balance)}</span>
                       <span>
                         <b>{money(m.balance)}</b>
@@ -514,12 +571,10 @@ export default function Page() {
                       <span>
                         <b>{a.name}</b>
                         <small>
-                          {teams
-                            ? a.delegate
-                            : a.id + (period < 0 ? " · " + a.concept : "")}
+                          {a.id + (period < 0 ? " · " + a.concept : "")}
                         </small>
                       </span>
-                      <span>{teams ? a.players + " socias" : a.time}</span>
+                      <span>{a.time}</span>
                       <span>{money(a.paid)}</span>
                       <span>
                         <b>{money(a.balance)}</b>
@@ -600,6 +655,56 @@ export default function Page() {
     </>
   );
 }
+const labels = ["Lista de buena fe", "Activas", "Pagaron", "De licencia"];
+function Counts({ a }: { a: Account }) {
+  return (
+    <>
+      {Object.values(rosterCounts(a.members)).map((value, i) => (
+        <span key={labels[i]}>
+          <b>{value}</b>
+          <small>{labels[i]}</small>
+        </span>
+      ))}
+    </>
+  );
+}
+function memberText(id: number) {
+  const { state, listed } = profile(id);
+  return (
+    (state === "Alta vigente" ? "Activa" : state) +
+    " · " +
+    (listed ? "En lista de buena fe" : "Fuera de lista")
+  );
+}
+function Membership({ id }: { id: number }) {
+  const { state, listed } = profile(id);
+  return (
+    <>
+      {state === "Alta vigente" ? "Activa" : state}
+      <small>{listed ? "En lista de buena fe" : "Fuera de lista"}</small>
+    </>
+  );
+}
+function Passes({ id, team }: { id: number; team: string }) {
+  const history = transfers(id, team);
+  return (
+    <div className="passes">
+      <h3>Historial de pases · {history.length}</h3>
+      {history.length === 0 && <small>Sin pases registrados</small>}
+      {history.map((p, i) => (
+        <div key={p.date} className="row">
+          <span>
+            {i + 1}. {p.from} → {p.to}
+          </span>
+          <small>{p.date}</small>
+        </div>
+      ))}
+      <p className={history.length >= 3 ? "s1" : "s0"}>
+        {transferReview(history.length)}
+      </p>
+    </div>
+  );
+}
 function Detail({
   a,
   member,
@@ -639,20 +744,34 @@ function Detail({
   return (
     <>
       <h2>{m ? m.name : a.name}</h2>
-      {m && <button onClick={() => open(a)}>← {a.name} · Ver equipo</button>}
+      {m ? (
+        <>
+          <button onClick={() => open(a)}>← {a.name} · Ver equipo</button>
+          <p>{memberText(m.id)}</p>
+          <Passes id={m.id} team={a.name} />
+        </>
+      ) : (
+        <div className="counts">
+          <Counts a={a} />
+        </div>
+      )}
       <p>
         {m ? "Socia #" + m.id + " · " : ""}
         {a.delegate} · {a.concept}
       </p>
       <p>
         Vence el {a.deadline}/03/2027 ·{" "}
-        {pending
+        {pending &&
+        balance > 0 &&
+        (!m || !pending.member || pending.member === m.id)
           ? "En revisión"
           : balance === 0
             ? "Al día"
             : balance < due
               ? "Parcial"
-              : states[a.status]}
+              : a.deadline < 12
+                ? "Vencido"
+                : "Pendiente"}
       </p>
       {[due, due - balance, balance].map((v, i) => (
         <div className="row" key={i}>
@@ -679,6 +798,17 @@ function Detail({
             >
               <span>
                 {x.name} · #{x.id}
+                <small>{memberText(x.id)}</small>
+                <small>
+                  {!x.balance
+                    ? "Pagó la cuota"
+                    : a.pending &&
+                        (!a.pending.member || a.pending.member === x.id)
+                      ? "En revisión"
+                      : x.balance < a.due / a.players
+                        ? "Pago parcial"
+                        : "Sin pago"}
+                </small>
               </span>
               <b>{money(x.balance)} ›</b>
             </button>

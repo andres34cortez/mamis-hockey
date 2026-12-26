@@ -214,3 +214,23 @@ export function validate(a: Account, e: Entry, entries: Entry[]) {
     return "Usá una referencia única. El prefijo DEMO- está reservado.";
   return "";
 }
+
+const clubs = fixtures(0).map((t) => t.name);
+export function transfers(id: number, team: string) {
+  const count = id % 5;
+  const index = clubs.indexOf(team);
+  const club = (step: number) =>
+    clubs[(index + clubs.length - count + step) % clubs.length];
+  return Array.from({ length: count }, (_, i) => ({
+    from: club(i),
+    to: club(i + 1),
+    date: "01/03/" + (2027 - count + i + 1),
+  }));
+}
+export function transferReview(count: number) {
+  if (count >= 4)
+    return "Revisión obligatoria · Verificar el año sin jugar desde el cuarto pase antes de habilitar.";
+  if (count === 3)
+    return "Revisión obligatoria · El próximo sería el cuarto pase y supondría un año sin jugar.";
+  return "Puede solicitar el pase según la cantidad registrada. Falta validar el período de pases.";
+}

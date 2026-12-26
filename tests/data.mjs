@@ -97,3 +97,44 @@ test("El padrón mensual distingue altas, bajas y licencias", () => {
   assert.ok(validMonth("2027-03"));
   assert.ok(!validMonth("2027-13"));
 });
+
+import { profile, rosterCounts } from "../app/commission.ts";
+import { transfers, transferReview } from "../app/data.ts";
+test("La lista, la actividad y los pagos son independientes", () => {
+  const members = [
+    { id: 29, balance: 0 },
+    { id: 41, balance: 90 },
+    { id: 17, balance: 75 },
+    { id: 1, balance: 0 },
+  ];
+  assert.deepEqual(rosterCounts(members), {
+    listed: 2,
+    active: 2,
+    paid: 2,
+    leave: 1,
+  });
+  assert.equal(profile(29).state, "Licencia");
+  const before = account(team, []);
+  const part = account(team, [{ ...payment, member: team.firstMember }]);
+  const full = account(team, [
+    { ...payment, member: team.firstMember, amount: team.due / team.players },
+  ]);
+  assert.deepEqual(rosterCounts(before.members), rosterCounts(part.members));
+  assert.deepEqual(rosterCounts(full.members), {
+    ...rosterCounts(before.members),
+    paid: 1,
+  });
+});
+test("El historial de pases es continuo y termina en el equipo actual", () => {
+  for (const t of fixtures(0)) {
+    for (const m of account(t, []).members) {
+      const log = transfers(m.id, t.name);
+      if (log.length) assert.equal(log.at(-1).to, t.name);
+      for (let i = 1; i < log.length; i++)
+        assert.equal(log[i - 1].to, log[i].from);
+    }
+  }
+  assert.match(transferReview(2), /Puede solicitar/);
+  assert.match(transferReview(3), /próximo sería el cuarto/);
+  assert.match(transferReview(4), /año sin jugar/);
+});
